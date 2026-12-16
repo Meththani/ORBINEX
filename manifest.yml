@@ -1,0 +1,131 @@
+
+modules:
+  jira:issuePanel:
+    - key: orbinex-issue-panel
+      resource: orbinex-ui
+      resolver:
+        function: resolver
+      title: ORBINEX — Decision intelligence
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      viewportSize: large
+
+  macro:
+    - key: orbinex-decision-macro
+      resource: orbinex-ui
+      resolver:
+        function: resolver
+      title: ORBINEX Decision
+      description: Connect a Confluence page to an ORBINEX decision and show its latest outcome.
+      viewportSize: medium
+
+  function:
+    - key: resolver
+      handler: backend/index.handler
+
+    - key: rovo-search-fn
+      handler: backend/rovo-actions.searchDecisions
+
+    - key: rovo-outcome-fn
+      handler: backend/rovo-actions.getOutcome
+
+    - key: rovo-unverified-fn
+      handler: backend/rovo-actions.listUnverified
+
+  action:
+    - key: rovo-search-decisions
+      name: Search ORBINEX decisions
+      function: rovo-search-fn
+      actionVerb: GET
+      description: Search decisions by title, project, owner, or status. Return only stored ORBINEX records.
+      inputs:
+        query:
+          title: Search query
+          type: string
+          required: false
+          description: Optional phrase to match against decision title, owner, project, or expected outcome.
+
+    - key: rovo-get-outcome
+      name: Get a decision outcome
+      function: rovo-outcome-fn
+      actionVerb: GET
+      description: Retrieve a decision's expected target, accepted evidence, and deterministic verdict. Never infer an outcome without evidence.
+      inputs:
+        decisionId:
+          title: Decision ID
+          type: string
+          required: true
+          description: The exact ORBINEX decision ID.
+
+    - key: rovo-list-unverified
+      name: List unverified decisions
+      function: rovo-unverified-fn
+      actionVerb: GET
+      description: List decisions whose business outcomes do not yet have sufficient accepted evidence.
+      inputs: {}
+
+  rovo:agent:
+    - key: orbinex-decision-analyst
+      name: Orbinex Decision Analyst
+      description: Explains decision outcomes using stored records and evidence.
+      prompt: >-
+        You are the ORBINEX Decision Analyst. Help users understand whether
+        organizational decisions produced their expected outcomes. Use the
+        available ORBINEX actions to retrieve records. Distinguish verified
+        evidence from manual submissions, assumptions, and missing data. Jira
+        completion or a merged pull request is implementation evidence, not
+        proof of a business outcome. Never invent metrics, relationships,
+        sources, or confidence. Cite decision IDs and evidence references in
+        your answers. Explain when a verdict is UNVERIFIED or DECISION DEBT and
+        what data is missing.
+      conversationStarters:
+        - Which decisions are still unverified?
+        - Show decisions that did not achieve their target.
+        - Explain the evidence behind a decision verdict.
+      actions:
+        - rovo-search-decisions
+        - rovo-get-outcome
+        - rovo-list-unverified
+
+  rovo:mcp:
+    - key: orbinex-mcp
+      name: ORBINEX tools
+      tools:
+        - rovo-search-decisions
+        - rovo-get-outcome
+        - rovo-list-unverified
+
+app:
+  id: ari:cloud:ecosystem::app/9a9a43a0-5db0-46b6-9f84-b0d5b9e4250d
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  rovo:
+    tag: orb
+    description: Trace decisions, delivery work, and verified business outcomes.
+    keywords:
+      - decisions
+      - outcomes
+      - evidence
+      - Jira
+      - Confluence
+      - delivery
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - read:confluence-content.all
+    - read:chat:rovo
+    - read:graph:issue:jira
+    - read:graph:pull-request:external
+    - read:graph:repository:external
+
+resources:
+  - key: orbinex-ui
+    path: static/orbinex/build
